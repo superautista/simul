@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Simulador de Partículas | Física Interativa</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Poppins', 'Inter', system-ui, -apple-system, sans-serif;
+            background: #0a0a1a;
+        }
+
+        canvas {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* UI Overlay - moderna e minimalista */
+        .controls-panel {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(15, 25, 45, 0.75);
+            backdrop-filter: blur(12px);
+            border-radius: 28px;
+            padding: 12px 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 16px;
+            z-index: 100;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            font-weight: 500;
+            pointer-events: auto;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 6px 14px;
+            border-radius: 40px;
+            backdrop-filter: blur(4px);
+        }
+
+        .control-group label {
+            color: #eef5ff;
+            font-size: 0.8rem;
+            letter-spacing: 0.5px;
+            font-weight: 500;
+        }
+
+        input[type="range"] {
+            width: 130px;
+            height: 3px;
+            -webkit-appearance: none;
+            background: #3b4b6e;
+            border-radius: 5px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]:focus {
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #ffd966;
+            cursor: pointer;
+            box-shadow: 0 0 5px #ffaa33;
+            border: none;
+        }
+
+        .value-display {
+            background: #0a0f1c;
+            color: #ffd966;
+            padding: 4px 10px;
+            border-radius: 24px;
+            font-size: 0.75rem;
+            font-family: monospace;
+            font-weight: bold;
+        }
+
+        button {
+            background: rgba(30, 40, 70, 0.9);
+            border: none;
+            color: white;
+            padding: 6px 16px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,240,0.2);
+        }
+
+        button:hover {
+            background: #ff884d;
+            color: #0a0a1a;
+            transform: scale(1.02);
+            box-shadow: 0 0 10px rgba(255, 136, 77, 0.5);
+        }
+
+        .stats {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(12px);
+            padding: 8px 18px;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            font-family: monospace;
+            color: #bbd9ff;
+            z-index: 100;
+            letter-spacing: 0.5px;
+            border: 1px solid rgba(255,215,120,0.3);
+            pointer-events: none;
+        }
+
+        .title {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(8px);
+            padding: 6px 16px;
+            border-radius: 40px;
+            color: white;
+            font-size: 0.8rem;
+            font-weight: 500;
+            z-index: 100;
+            pointer-events: none;
+            border-left: 3px solid #ffaa55;
+        }
+
+        .instruction {
+            position: fixed;
+            bottom: 90px;
+            right: 20px;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(5px);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            color: #ccc;
+            pointer-events: none;
+            font-family: monospace;
+        }
+
+        @media (max-width: 800px) {
+            .controls-panel { gap: 10px; padding: 12px 16px; }
+            .control-group { padding: 4px 10px; }
+            input[type="range"] { width: 90px; }
+            .value-display { font-size: 0.65rem; }
+            button { padding: 5px 12px; font-size: 0.7rem; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="particleCanvas"></canvas>
+    <div class="title">
+        ✦ SIMULADOR DE PARTÍCULAS | Física + Atração pelo Mouse
+    </div>
+    <div class="stats" id="statsDisplay">
+        Partículas: <span id="particleCount">0</span>
+    </div>
+    <div class="controls-panel">
+        <div class="control-group">
+            <label>🔘 QUANTIDADE</label>
+            <input type="range" id="countSlider" min="20" max="400" step="1" value="180">
+            <span id="countValue" class="value-display">180</span>
+        </div>
+        <div class="control-group">
+            <label>💨 TAMANHO</label>
+            <input type="range" id="sizeSlider" min="1.5" max="8" step="0.2" value="2.8">
+            <span id="sizeValue" class="value-display">2.8</span>
+        </div>
+        <div class="control-group">
+            <label>⚡ FORÇA (mouse)</label>
+            <input type="range" id="forceSlider" min="0.5" max="4.5" step="0.05" value="2.2">
+            <span id="forceValue" class="value-display">2.2</span>
+        </div>
+        <div class="control-group">
+            <label>🌀 VEL. MAX</label>
+            <input type="range" id="maxSpeedSlider" min="2" max="12" step="0.2" value="6.5">
+            <span id="speedValue" class="value-display">6.5</span>
+        </div>
+        <button id="resetBtn">✨ REPOSICIONAR</button>
+        <button id="explodeBtn">💥 EXPLODIR</button>
+    </div>
+    <div class="instruction">
+        🖱️ Movimente o mouse → atrai partículas | Clique → repulsão forte
+    </div>
+
+    <script>
+        (function(){
+            const canvas = document.getElementById('particleCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            let width = window.innerWidth;
+            let height = window.innerHeight;
+            
+            // Parâmetros das partículas
+            let particles = [];
+            let particleCount = 180;
+            
+            // Configurações dinâmicas
+            let particleSize = 2.8;
+            let mouseForce = 2.2;     // força de atração
+            let maxSpeed = 6.5;
+            
+            // Mouse interativo
+            let mouseX = width/2;
+            let mouseY = height/2;
+            let mousePresent = true;
+            let mouseClickRepulse = false;
+            let repulseTimer = null;
+            let repulseStrength = 0;   // força extra no clique
+            
+            // Para evitar múltiplos frames desnecessários: animação ativa
+            let animationId = null;
+            
+            // Resize handler
+            function resizeCanvas() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+                // reposicionar partículas para não saírem dos limites após resize (opcional)
+                if(particles.length > 0){
+                    for(let p of particles){
+                        p.x = Math.min(width - 5, Math.max(5, p.x));
+                        p.y = Math.min(height - 5, Math.max(5, p.y));
+                    }
+                }
+            }
+            
+            // Classe Partícula com estilo moderno: cor baseada em velocidade e posição
+            class Particle {
+                constructor(x, y, vx, vy) {
+                    this.x = x;
+                    this.y = y;
+                    this.vx = vx;
+                    this.vy = vy;
+                    this.size = particleSize; // vai ser atualizado no update geral
+                }
+                
+                update() {
+                    // Aplicar força do mouse (atração ou repulsão)
+                    let dx = mouseX - this.x;
+                    let dy = mouseY - this.y;
+                    let dist = Math.hypot(dx, dy);
+                    let minDist = 30;
+                    let forceDirX = 0, forceDirY = 0;
+                    
+                    if(dist > 0.01){
+                        let dirX = dx / dist;
+                        let dirY = dy / dist;
+                        // força efetiva: se repulsão ativa (clique) então força negativa
+                        let effectiveForce = mouseForce;
+                        if(mouseClickRepulse && repulseStrength > 0){
+                            // repulsão exponencial quanto mais perto, mais forte
+                            let factor = 1;
+                            if(dist < 120) factor = (1 - dist/120) * 1.8;
+                            effectiveForce = -repulseStrength * factor;
+                        } else {
+                            // atração padrão: força inversamente proporcional à distância (suave)
+                            let strength = 0;
+                            if(dist < 150) strength = effectiveForce * (1 - dist/150);
+                            else if(dist < 300) strength = effectiveForce * 0.3 * (1 - (dist-150)/150);
+                            else strength = 0;
+                            effectiveForce = strength;
+                        }
+                        
+                        forceDirX = dirX * effectiveForce;
+                        forceDirY = dirY * effectiveForce;
+                        
+                        // aplicar aceleração
+                        this.vx += forceDirX * 0.25;
+                        this.vy += forceDirY * 0.25;
+                    }
+                    
+                    // amortecedor suave (para não ficar eternamente rápido)
+                    this.vx *= 0.99;
+                    this.vy *= 0.99;
+                    
+                    // limitar velocidade máxima
+                    let spd = Math.hypot(this.vx, this.vy);
+                    if(spd > maxSpeed){
+                        this.vx = (this.vx / spd) * maxSpeed;
+                        this.vy = (this.vy / spd) * maxSpeed;
+                    }
+                    
+                    // mover
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    
+                    // bordas com reflexão suave + efeito de "esticar" (colisão elástica)
+                    if(this.x < 5) {
+                        this.x = 5;
+                        this.vx = -this.vx * 0.92;
+                    }
+                    if(this.x > width - 5) {
+                        this.x = width - 5;
+                        this.vx = -this.vx * 0.92;
+                    }
+                    if(this.y < 5) {
+                        this.y = 5;
+                        this.vy = -this.vy * 0.92;
+                    }
+                    if(this.y > height - 5) {
+                        this.y = height - 5;
+                        this.vy = -this.vy * 0.92;
+                    }
+                    
+                    // tamanho individual pode variar levemente pela velocidade (efeito dinâmico)
+                    // mas usamos o global particleSize com uma pequena variação por velocidade
+                }
+                
+                draw(ctx) {
+                    // cor baseada na velocidade e posição (gradiente dinâmico)
+                    let speed = Math.hypot(this.vx, this.vy);
+                    let hue = (speed * 18 + (this.x * 0.05) + (this.y * 0.03)) % 360;
+                    let sat = 70 + Math.min(30, speed * 4);
+                    let light = 55 + Math.min(35, speed * 3);
+                    // se clique repulsão ativa, muda tom para avermelhado
+                    if(mouseClickRepulse && repulseStrength > 0) {
+                        hue = (hue + 40) % 360;
+                        sat = 85;
+                        light = 70;
+                    }
+                    ctx.beginPath();
+                    let rad = particleSize * (0.7 + speed * 0.08);
+                    rad = Math.min(rad, particleSize * 1.3);
+                    ctx.arc(this.x, this.y, rad, 0, Math.PI * 2);
+                    
+                    // gradiente radial interno
+                    const grad = ctx.createRadialGradient(this.x-2, this.y-2, 1, this.x, this.y, rad);
+                    grad.addColorStop(0, `hsl(${hue}, ${sat}%, ${light+15}%)`);
+                    grad.addColorStop(1, `hsl(${hue}, ${sat}%, ${light-10}%)`);
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+                    // brilho pequeno
+                    ctx.shadowBlur = 6;
+                    ctx.shadowColor = `hsl(${hue}, 80%, 65%)`;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            }
+            
+            // Inicializar partículas com distribuição interessante
+            function initParticles(count) {
+                const newParticles = [];
+                for(let i = 0; i < count; i++){
+                    // distribuição espacial: aleatória mas com alguns agrupamentos suaves
+                    let x, y;
+                    if(Math.random() > 0.6){
+                        x = width * (0.3 + Math.random() * 0.4);
+                        y = height * (0.3 + Math.random() * 0.4);
+                    } else {
+                        x = Math.random() * width;
+                        y = Math.random() * height;
+                    }
+                    // velocidade inicial pequena aleatória
+                    let vx = (Math.random() - 0.5) * 1.6;
+                    let vy = (Math.random() - 0.5) * 1.6;
+                    const p = new Particle(x, y, vx, vy);
+                    newParticles.push(p);
+                }
+                return newParticles;
+            }
+            
+            // Reset completo sem perder configs de sliders
+            function resetParticles() {
+                particles = initParticles(particleCount);
+                // se clicou em reset, cancelar efeito de repulsão pro clique
+                if(repulseTimer) clearTimeout(repulseTimer);
+                mouseClickRepulse = false;
+                repulseStrength = 0;
+                updateStats();
+            }
+            
+            // Explodir: dá velocidades radiais a partir do mouse ou do centro
+            function explode() {
+                const centerX = mouseX;
+                const centerY = mouseY;
+                for(let p of particles){
+                    let dx = p.x - centerX;
+                    let dy = p.y - centerY;
+                    let dist = Math.hypot(dx, dy);
+                    if(dist < 0.1) dist = 0.1;
+                    let angle = Math.atan2(dy, dx);
+                    let forceMag = 6.5 + Math.random() * 5;
+                    p.vx += Math.cos(angle) * forceMag;
+                    p.vy += Math.sin(angle) * forceMag;
+                    // limite pós-explosão já é tratado no update
+                    let spd = Math.hypot(p.vx, p.vy);
+                    if(spd > maxSpeed * 1.5) {
+                        p.vx = (p.vx / spd) * maxSpeed * 1.3;
+                        p.vy = (p.vy / spd) * maxSpeed * 1.3;
+                    }
+                }
+                // feedback visual no overlay momentâneo
+                const statsDiv = document.getElementById('statsDisplay');
+                if(statsDiv) {
+                    statsDiv.style.transition = '0.1s';
+                    statsDiv.style.boxShadow = '0 0 12px #ff884d';
+                    setTimeout(() => statsDiv.style.boxShadow = '', 250);
+                }
+            }
+            
+            // Atualizar contador na UI
+            function updateStats() {
+                document.getElementById('particleCount').innerText = particles.length;
+            }
+            
+            // Reaplicar quantidade mudando slider
+            function setParticleCount(newCount) {
+                particleCount = Math.min(500, Math.max(10, newCount));
+                const currentIds = new Set();
+                if(particles.length > particleCount){
+                    // reduzir
+                    particles = particles.slice(0, particleCount);
+                } else if(particles.length < particleCount){
+                    // adicionar novas partículas com velocidades pequenas e posições aleatórias próximas às existentes ou sem
+                    const toAdd = particleCount - particles.length;
+                    for(let i=0; i<toAdd; i++){
+                        let x = Math.random() * width;
+                        let y = Math.random() * height;
+                        let vx = (Math.random() - 0.5)*1.2;
+                        let vy = (Math.random() - 0.5)*1.2;
+                        particles.push(new Particle(x, y, vx, vy));
+                    }
+                }
+                updateStats();
+            }
+            
+            // aplicar tamanho global
+            function updateParticleSize(size){
+                particleSize = size;
+                // não precisa redefinir nas partículas individuais pois cada draw usa variável global
+            }
+            
+            // eventos do mouse e tela
+            function setupMouseEvents() {
+                window.addEventListener('mousemove', (e) => {
+                    mouseX = e.clientX;
+                    mouseY = e.clientY;
+                    mousePresent = true;
+                });
+                
+                canvas.addEventListener('click', (e) => {
+                    mouseX = e.clientX;
+                    mouseY = e.clientY;
+                    // repulsão forte no clique
+                    mouseClickRepulse = true;
+                    repulseStrength = 5.8;
+                    if(repulseTimer) clearTimeout(repulseTimer);
+                    repulseTimer = setTimeout(() => {
+                        mouseClickRepulse = false;
+                        repulseStrength = 0;
+                    }, 280);
+                    
+                    // pequeno feedback visual
+                });
+                
+                // também touch para mobile
+                canvas.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    const touch = e.touches[0];
+                    mouseX = touch.clientX;
+                    mouseY = touch.clientY;
+                });
+                canvas.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    const touch = e.touches[0];
+                    mouseX = touch.clientX;
+                    mouseY = touch.clientY;
+                    mouseClickRepulse = true;
+                    repulseStrength = 5.8;
+                    if(repulseTimer) clearTimeout(repulseTimer);
+                    repulseTimer = setTimeout(() => {
+                        mouseClickRepulse = false;
+                        repulseStrength = 0;
+                    }, 280);
+                });
+            }
+            
+            // Loop principal de animação
+            let lastTimestamp = 0;
+            function animate() {
+                // atualizar todas as partículas
+                for(let p of particles){
+                    p.update();
+                }
+                draw();
+                requestAnimationFrame(animate);
+            }
+            
+            function draw() {
+                if(!ctx) return;
+                // fundo com efeito de arrasto sutil (fade)
+                ctx.fillStyle = "rgba(10, 10, 26, 0.28)";
+                ctx.fillRect(0, 0, width, height);
+                // desenhar rastro circular suave no mouse (brilho)
+                if(mousePresent){
+                    ctx.beginPath();
+                    let glow = mouseClickRepulse ? 30 : 18;
+                    let grad = ctx.createRadialGradient(mouseX, mouseY, 3, mouseX, mouseY, glow);
+                    grad.addColorStop(0, `rgba(255, 180, 80, 0.25)`);
+                    grad.addColorStop(1, `rgba(80, 60, 150, 0)`);
+                    ctx.fillStyle = grad;
+                    ctx.arc(mouseX, mouseY, glow, 0, Math.PI*2);
+                    ctx.fill();
+                }
+                
+                // desenhar partículas
+                for(let p of particles){
+                    p.draw(ctx);
+                }
+                
+                // efeito extra: linhas de conexão entre partículas próximas (opcional suave)
+                ctx.beginPath();
+                ctx.lineWidth = 0.5;
+                for(let i = 0; i < particles.length; i++){
+                    for(let j = i+1; j < particles.length; j++){
+                        const dx = particles[i].x - particles[j].x;
+                        const dy = particles[i].y - particles[j].y;
+                        const dist = Math.hypot(dx, dy);
+                        if(dist < 55){
+                            ctx.beginPath();
+                            ctx.moveTo(particles[i].x, particles[i].y);
+                            ctx.lineTo(particles[j].x, particles[j].y);
+                            ctx.strokeStyle = `rgba(140, 160, 255, ${0.08 * (1 - dist/55)})`;
+                            ctx.stroke();
+                        }
+                    }
+                }
+            }
+            
+            // Controles UI
+            function bindUI() {
+                const countSlider = document.getElementById('countSlider');
+                const countVal = document.getElementById('countValue');
+                const sizeSlider = document.getElementById('sizeSlider');
+                const sizeVal = document.getElementById('sizeValue');
+                const forceSlider = document.getElementById('forceSlider');
+                const forceVal = document.getElementById('forceValue');
+                const speedSlider = document.getElementById('maxSpeedSlider');
+                const speedVal = document.getElementById('speedValue');
+                const resetBtn = document.getElementById('resetBtn');
+                const explodeBtn = document.getElementById('explodeBtn');
+                
+                countSlider.addEventListener('input', (e) => {
+                    let val = parseInt(e.target.value);
+                    countVal.innerText = val;
+                    setParticleCount(val);
+                });
+                sizeSlider.addEventListener('input', (e) => {
+                    let val = parseFloat(e.target.value);
+                    sizeVal.innerText = val.toFixed(1);
+                    updateParticleSize(val);
+                });
+                forceSlider.addEventListener('input', (e) => {
+                    let val = parseFloat(e.target.value);
+                    forceVal.innerText = val.toFixed(2);
+                    mouseForce = val;
+                });
+                speedSlider.addEventListener('input', (e) => {
+                    let val = parseFloat(e.target.value);
+                    speedVal.innerText = val.toFixed(1);
+                    maxSpeed = val;
+                });
+                resetBtn.addEventListener('click', () => {
+                    resetParticles();
+                });
+                explodeBtn.addEventListener('click', () => {
+                    explode();
+                });
+                
+                // valores iniciais sincronizados
+                mouseForce = 2.2;
+                maxSpeed = 6.5;
+                particleSize = 2.8;
+            }
+            
+            // inicialização completa
+            function setup() {
+                resizeCanvas();
+                particleCount = 180;
+                particles = initParticles(particleCount);
+                bindUI();
+                setupMouseEvents();
+                updateStats();
+                window.addEventListener('resize', () => {
+                    resizeCanvas();
+                    // reposicionar partículas que ficariam fora dos limites após mudar tamanho
+                    for(let p of particles){
+                        p.x = Math.min(width - 5, Math.max(5, p.x));
+                        p.y = Math.min(height - 5, Math.max(5, p.y));
+                    }
+                });
+                animate();
+            }
+            
+            setup();
+        })();
+    </script>
+</body>
+</html>
